@@ -124,7 +124,8 @@ router.get("/:id", authenticateToken, async (req, res) => {
 });
 
 // POST /api/transactions
-router.post("/", authenticateToken, async (req, res) => {
+// Admin only: this route can change wallet balances.
+router.post("/", authenticateToken, requireRole("admin"), async (req, res) => {
   try {
     const { description, amount, type, property_id, status, reference_id } = req.body;
     if (!description || amount === undefined || !type) {
@@ -154,26 +155,26 @@ router.post("/", authenticateToken, async (req, res) => {
 router.post("/transfer", authenticateToken, async (req, res) => {
   try {
     const { amount, recipient_name, note } = req.body;
-    if (!amount || !recipient_name) {
-      return res.status(400).json({ error: "Amount and recipient are required" });
-    }
-    if (amount <= 0) {
-      return res.status(400).json({ error: "Amount must be positive" });
+    const value = Number(amount);
+    if (!recipient_name || !Number.isFinite(value) || value <= 0) {
+      return res.status(400).json({ error: "A recipient and a positive amount are required" });
     }
 
-    const balanceRes = await query("SELECT wallet_balance FROM users WHERE id = $1", [req.user.id]);
-    const balance = parseFloat(balanceRes.rows[0]?.wallet_balance || 0);
-    if (balance < amount) {
+    // One statement, so two requests at the same moment cannot overdraw the wallet.
+    const result = await query(
+      `WITH debit AS (
+         UPDATE users SET wallet_balance = wallet_balance - $2::numeric
+         WHERE id = $1 AND wallet_balance >= $2::numeric
+         RETURNING id
+       )
+       INSERT INTO transactions (user_id, description, amount, type, status, created_at)
+       SELECT id, $3, -($2::numeric), 'transfer', 'completed', NOW() FROM debit
+       RETURNING *`,
+      [req.user.id, value, `Transfer to ${recipient_name}${note ? " — " + note : ""}`]
+    );
+    if (result.rows.length === 0) {
       return res.status(400).json({ error: "Insufficient balance" });
     }
-
-    const result = await query(
-      `INSERT INTO transactions (user_id, description, amount, type, status, created_at)
-       VALUES ($1, $2, $3, 'transfer', 'completed', NOW()) RETURNING *`,
-      [req.user.id, `Transfer to ${recipient_name}${note ? " — " + note : ""}`, -Math.abs(amount)]
-    );
-
-    await query("UPDATE users SET wallet_balance = wallet_balance - $1 WHERE id = $2", [Math.abs(amount), req.user.id]);
 
     res.status(201).json(result.rows[0]);
   } catch (err) {
