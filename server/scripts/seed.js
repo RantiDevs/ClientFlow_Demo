@@ -1,3 +1,5 @@
+// Set SEED_PASSWORD, or a random one is generated and printed.
+const seedPassword = process.env.SEED_PASSWORD || require("crypto").randomBytes(12).toString("base64url");
 require("dotenv").config({ path: require("path").join(__dirname, "../../.env") });
 const bcrypt = require("bcryptjs");
 const { query } = require("../db");
@@ -5,7 +7,7 @@ const { query } = require("../db");
 async function seed() {
   console.log("Seeding database...");
 
-  const passwordHash = await bcrypt.hash("ClientFlow@2024", 12);
+  const passwordHash = await bcrypt.hash(seedPassword, 12);
 
   const adminResult = await query(
     `INSERT INTO users (name, email, password_hash, role, phone, wallet_balance, status)
@@ -358,7 +360,7 @@ async function seed() {
   console.log("✓ Financial data");
 
   console.log("\n✅ Seed complete!");
-  console.log("\n📋 Demo Accounts (password: ClientFlow@2024):");
+  console.log(`\n📋 Demo Accounts (password: ${seedPassword}):`);
   console.log("  Admin:      admin@clientflow.com");
   console.log("  Investor:   investor@clientflow.com");
   console.log("  Tenant:     tenant@clientflow.com");

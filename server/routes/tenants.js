@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const express = require("express");
 const router = express.Router();
 const { query } = require("../db");
@@ -101,7 +102,7 @@ router.get("/:id", authenticateToken, requireRole("admin"), async (req, res) => 
 router.post("/", authenticateToken, requireRole("admin"), async (req, res) => {
   try {
     const bcrypt = require("bcryptjs");
-    const { name, email, phone, unit_id, rent, lease_start, lease_end, password = "ClientFlow@2024" } = req.body;
+    const { name, email, phone, unit_id, rent, lease_start, lease_end, password = crypto.randomBytes(18).toString("base64url") } = req.body;
     if (!name || !email) return res.status(400).json({ error: "Name and email are required" });
 
     const existing = await query("SELECT id FROM users WHERE email = $1", [email.toLowerCase()]);

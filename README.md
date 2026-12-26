@@ -51,4 +51,4 @@ npm run dev
 - Lockouts are held in memory, so they reset on restart and are not shared between serverless instances.
 - Tokens cannot be revoked before they expire, and a suspended user's token keeps working until then.
 - Paying rent records a transaction only; no payment provider is connected.
-- Accounts created by an admin get a shared default password if none is given.
+- Accounts created by an admin without a password get a random one; the user sets theirs with "Forgot password".
